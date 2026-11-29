@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Local test host. Run the app (npm run dev, port 5173) and, from the repo root,
+     npx vite packages/map3d --port 5174 --strictPort, then open http://localhost:5174/example.html
+     (http://localhost:5174 is allowed in development only: src/embed/clients.ts). -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>map3d embed test</title>
+    <style>
+      body { margin: 0; font: 13px system-ui; }
+      #map { position: fixed; inset: 0 0 32px 0; }
+      #log { position: fixed; left: 0; right: 0; bottom: 0; height: 32px; padding: 0 8px; line-height: 32px; overflow: hidden; white-space: nowrap; background: #111; color: #9f9; }
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="log">waiting…</div>
+    <script type="module">
+      import { createMap3D } from "./src/index.ts";
+
+      const log = (...a) => (document.getElementById("log").textContent = a.map((x) => JSON.stringify(x)).join(" "));
+      const q = new URLSearchParams(location.search); // ?src=<another embed.html>&key=<key>
+      const map = createMap3D(document.getElementById("map"), {
+        lat: 37.5665,
+        lng: 126.978,
+        distance: 1500,
+        key: q.get("key") ?? undefined,
+        src: q.get("src") ?? "http://localhost:5173/embed.html",
+      });
+      for (const type of ["ready", "unauthorized", "select", "move"]) map.on(type, (e) => (console.log(type, e), log(type, e)));
+      window.map = map; // try map.flyTo(35.1796, 129.0756) in the console
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "@cartesiancs/map3d",
+  "version": "0.1.0",
+  "description": "Embed the map3d 3D city map in web pages, web apps and Capacitor apps",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p .",
+    "prepublishOnly": "npm run build"
+  }
+}

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:sdk": "tsc -p packages/map3d",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run"

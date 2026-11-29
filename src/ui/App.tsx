@@ -12,7 +12,7 @@ import { EditToolbar } from "@/components/edit/EditToolbar";
 import { EditPanel } from "@/components/edit/EditPanel";
 import { EditDialogs } from "@/components/edit/EditDialogs";
 import { ContributionsPanel } from "@/components/ui/ContributionsPanel";
-import { LoadProgress } from "@/components/ui/LoadProgress";
+import { Credits } from "@/components/ui/Credits";
 import { UI, iconSize, spin } from "@/components/ui/styles";
 import { START_VIEW, useAreaStore } from "@/state/areaStore";
 import { useViewStore } from "@/state/viewStore";
@@ -67,28 +67,6 @@ function StatusPill() {
         </>
       )}
     </div>
-  );
-}
-
-/** Credits required by the data licenses, shown while each source is on screen. */
-function Attribution() {
-  // the land / sea map is OpenStreetMap data too (coastline), covered by the first credit
-  const terrain = useViewStore((s) => s.terrain);
-  const link = css({ color: "inherit", pointerEvents: "auto" });
-  return (
-    <>
-      © <a css={link} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · map3d
-      contributors (<a css={link} href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL</a>)
-      {terrain && (
-        <>
-          {" · Elevation: "}
-          <a css={link} href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">
-            Terrain Tiles
-          </a>{" "}
-          (USGS, NOAA, Copernicus …)
-        </>
-      )}
-    </>
   );
 }
 
@@ -209,36 +187,7 @@ function App() {
       />
       <StatusPill />
 
-      {/* bottom edge, one row: the loading ring in the bottom left corner, the credits on the right. The ring keeps
-          its place while hidden, so the credits never reflow, and they wrap beside it (phones) instead of under it. */}
-      <div
-        css={css({
-          position: "fixed",
-          right: 10,
-          bottom: 6,
-          left: 10,
-          zIndex: 10,
-          display: "flex",
-          alignItems: "flex-end",
-          gap: 8,
-          pointerEvents: "none",
-        })}
-      >
-        <LoadProgress />
-        <div
-          css={css({
-            flex: 1,
-            minWidth: 0,
-            fontSize: 11,
-            lineHeight: 1.4,
-            textAlign: "right",
-            color: UI.icon,
-            textShadow: `0 0 3px ${UI.halo}`,
-          })}
-        >
-          <Attribution />
-        </div>
-      </div>
+      <Credits />
     </div>
   );
 }
