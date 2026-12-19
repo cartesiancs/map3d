@@ -49,7 +49,7 @@ export async function withRetry<T>(fn: () => Promise<T>, retryable: (err: unknow
  * a large tile on a slow connection keeps going as long as bytes arrive. 404 gives null with `allow404`;
  * any other non-2xx status is an error.
  */
-export function fetchBytes(url: string, opts: { allow404?: boolean; init?: RequestInit; stallMs?: number } = {}): Promise<ArrayBuffer | null> {
+export function fetchBytes(url: string, opts: { allow404?: boolean; init?: RequestInit; stallMs?: number; tries?: number } = {}): Promise<ArrayBuffer | null> {
   const stallMs = opts.stallMs ?? STALL_MS;
   return withRetry(async () => {
     const ctrl = new AbortController();
@@ -93,5 +93,5 @@ export function fetchBytes(url: string, opts: { allow404?: boolean; init?: Reque
     } finally {
       clearTimeout(timer);
     }
-  });
+  }, isTransient, opts.tries);
 }

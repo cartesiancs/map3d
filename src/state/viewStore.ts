@@ -16,17 +16,20 @@ export type ViewDirection = "top" | "bottom" | "front" | "back" | "right" | "lef
 
 const GROUND_KEY = "map3d.ground";
 
-function loadGround(): { terrain: boolean; groundMap: boolean } {
+type Ground = { terrain: boolean; groundMap: boolean; streetMap: boolean };
+
+function loadGround(): Ground {
   try {
     const v = JSON.parse(localStorage.getItem(GROUND_KEY) ?? "null");
-    if (v && typeof v.terrain === "boolean" && typeof v.groundMap === "boolean") return { terrain: v.terrain, groundMap: v.groundMap };
+    // streetMap is newer than the rest: off unless it was switched on
+    if (v && typeof v.terrain === "boolean" && typeof v.groundMap === "boolean") return { terrain: v.terrain, groundMap: v.groundMap, streetMap: v.streetMap === true };
   } catch {}
-  return { terrain: true, groundMap: true };
+  return { terrain: true, groundMap: true, streetMap: false };
 }
 
-function saveGround(v: { terrain: boolean; groundMap: boolean }) {
+function saveGround({ terrain, groundMap, streetMap }: Ground) {
   try {
-    localStorage.setItem(GROUND_KEY, JSON.stringify(v));
+    localStorage.setItem(GROUND_KEY, JSON.stringify({ terrain, groundMap, streetMap }));
   } catch {}
 }
 
@@ -37,6 +40,8 @@ type ViewStore = {
   terrain: boolean;
   /** land / sea map on the ground only */
   groundMap: boolean;
+  /** streets, parks and water on the ground (tiles from OpenFreeMap, see src/api/basemap.ts) */
+  streetMap: boolean;
   level: PerfLevel;
   /** each request bumps `seq`; the camera inside the Canvas applies it once */
   zoomRequest: { seq: number; factor: number };
@@ -52,6 +57,7 @@ type ViewStore = {
   setShowRoads: (show: boolean) => void;
   setTerrain: (on: boolean) => void;
   setGroundMap: (on: boolean) => void;
+  setStreetMap: (on: boolean) => void;
   setLevel: (level: PerfLevel) => void;
   zoom: (factor: number) => void;
   focusBuilding: (ref: BuildingRef) => void;
@@ -74,12 +80,16 @@ export const useViewStore = create<ViewStore>((set, get) => ({
   select: (selected) => set({ selected }),
   setShowRoads: (showRoads) => set({ showRoads }),
   setTerrain: (terrain) => {
-    saveGround({ terrain, groundMap: get().groundMap });
+    saveGround({ ...get(), terrain });
     set({ terrain });
   },
   setGroundMap: (groundMap) => {
-    saveGround({ terrain: get().terrain, groundMap });
+    saveGround({ ...get(), groundMap });
     set({ groundMap });
+  },
+  setStreetMap: (streetMap) => {
+    saveGround({ ...get(), streetMap });
+    set({ streetMap });
   },
   setLevel: (level) => {
     saveLevel(level);

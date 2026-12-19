@@ -3,6 +3,8 @@ import { Origin, TILE_Z } from "./geo";
 import { TileData, TileFeature, buildBuildingTile, buildRoadTile, transferables } from "./buildTile";
 import { GroundTileData, computeBuildingBases, computeRoadHeights, getGrid, loadGroundTile } from "./terrain";
 import { WaterResult, loadWaterSdf } from "./water";
+import { BasemapResult, loadStreets } from "./basemapTile";
+import type { MapNode } from "./basemapLod";
 import { OverlayTile, applyOverlay, fetchOverlayTile } from "@/api/overlay";
 
 export type TileRequest = {
@@ -20,12 +22,13 @@ export type WorkerJob =
   | { kind: "tile"; req: TileRequest }
   | { kind: "ground"; x: number; y: number; origin: Origin; flat: boolean }
   | { kind: "water"; x: number; y: number }
+  | { kind: "streets"; node: MapNode }
   | { kind: "bases"; positions: Float32Array; ranges: Uint32Array; vertexClass: Uint8Array; origin: Origin }
   | { kind: "roadHeights"; positions: Float32Array; origin: Origin };
 
 export type BasesResult = { bases: Float32Array; vertexBase: Float32Array };
 export type RoadHeightsResult = { positions: Float32Array; heights: Float32Array };
-export type JobResult = TileData | GroundTileData | WaterResult | BasesResult | RoadHeightsResult;
+export type JobResult = TileData | GroundTileData | WaterResult | BasemapResult | BasesResult | RoadHeightsResult;
 
 const decoder = new TextDecoder();
 
@@ -75,6 +78,8 @@ export function handle(job: WorkerJob): Promise<JobResult> {
       return loadGroundTile(job.x, job.y, job.origin, job.flat);
     case "water":
       return loadWaterSdf(job.x, job.y);
+    case "streets":
+      return loadStreets(job.node);
     case "bases":
       return computeBuildingBases(job.positions, job.ranges, job.vertexClass, job.origin);
     case "roadHeights":
@@ -83,6 +88,7 @@ export function handle(job: WorkerJob): Promise<JobResult> {
 }
 
 export function transferList(r: JobResult): Transferable[] {
+  if ("kind" in r && r.kind === "streets") return [r.bitmap];
   if ("kind" in r) return r.kind === "mixed" ? [r.sdf.buffer] : [];
   if ("layer" in r) {
     if (r.layer === "ground") return [r.positions.buffer, r.normals.buffer, r.uvs.buffer, r.index.buffer, ...(r.heights ? [r.heights.buffer] : [])];

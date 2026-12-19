@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
+    "@mapbox/vector-tile": "^3.0.0",
     "@radix-ui/react-context-menu": "2.2.15",
     "@react-three/drei": "^10.0.2",
     "@react-three/fiber": "^9.0.4",
@@ -21,6 +22,7 @@
     "deventds2": "^0.1.10",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",
+    "pbf": "^5.2.1",
     "pmtiles": "4.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

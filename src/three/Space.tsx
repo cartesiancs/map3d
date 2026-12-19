@@ -114,6 +114,7 @@ function TileLayer() {
   const showRoads = useViewStore((s) => s.showRoads);
   const terrain = useViewStore((s) => s.terrain);
   const groundMap = useViewStore((s) => s.groundMap);
+  const streetMap = useViewStore((s) => s.streetMap);
   const level = useViewStore((s) => s.level);
 
   useEffect(() => {
@@ -147,9 +148,9 @@ function TileLayer() {
   }, [showRoads, invalidate]);
 
   useEffect(() => {
-    tileManager.setGround(terrain, groundMap);
+    tileManager.setGround(terrain, groundMap, streetMap);
     invalidate();
-  }, [terrain, groundMap, invalidate]);
+  }, [terrain, groundMap, streetMap, invalidate]);
 
   const dark = useThemeStore((s) => s.dark);
   useEffect(() => {
@@ -174,6 +175,7 @@ function TileLayer() {
       useViewStore.getState().select(null);
     }
 
+    tileManager.viewHeight = state.gl.domElement.height;
     if (tileManager.update(camera, target, state.scene, performance.now())) invalidate();
 
     // the orbit target rests on the ground (in Edit mode it may stay on what was framed, as in Blender), and the

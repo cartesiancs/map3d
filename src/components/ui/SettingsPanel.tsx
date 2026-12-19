@@ -117,6 +117,8 @@ export function SettingsPanel({ open }: { open: boolean }) {
   const setTerrain = useViewStore((s) => s.setTerrain);
   const groundMap = useViewStore((s) => s.groundMap);
   const setGroundMap = useViewStore((s) => s.setGroundMap);
+  const streetMap = useViewStore((s) => s.streetMap);
+  const setStreetMap = useViewStore((s) => s.setStreetMap);
   const stats = useAreaStore((s) => s.stats);
 
   return (
@@ -151,6 +153,7 @@ export function SettingsPanel({ open }: { open: boolean }) {
       <AppearancePicker />
       <Toggle label="Terrain" hint="Elevation under buildings and roads" checked={terrain} onChange={setTerrain} />
       <Toggle label="Ground map" hint="Land and sea on the ground" checked={groundMap} onChange={setGroundMap} />
+      <Toggle label="Street map" hint="Streets, parks and water on the ground" checked={streetMap} onChange={setStreetMap} />
       <Toggle label="Roads" hint="Show the road network" checked={showRoads} onChange={setShowRoads} />
       <div css={css({ marginTop: "auto", fontSize: 12, color: UI.icon, lineHeight: 1.5 })}>
         {stats.buildings.toLocaleString()} buildings in {stats.tiles} tiles

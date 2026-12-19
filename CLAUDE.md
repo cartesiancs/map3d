@@ -35,4 +35,5 @@ What app users cost:
 - `manifest.json` (max-age 300 s) and `overlay/index.json` (max-age 30 s, polled every 120 s per tab): at most one R2
   read per data center per cache period.
 - `/me` on every page load: one Worker request and one D1 query.
-- Elevation (AWS open data) and the OSM raster map are not billed to this project.
+- Elevation (AWS open data), the OSM raster map and the street map (OpenFreeMap, off by default) are not billed to
+  this project.

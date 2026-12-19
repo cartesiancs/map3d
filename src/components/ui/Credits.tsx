@@ -7,6 +7,7 @@ import { UI } from "./styles";
 function Attribution() {
   // the land / sea map is OpenStreetMap data too (coastline), covered by the first credit
   const terrain = useViewStore((s) => s.terrain);
+  const streetMap = useViewStore((s) => s.streetMap);
   const link = css({ color: "inherit", pointerEvents: "auto" });
   return (
     <>
@@ -19,6 +20,14 @@ function Attribution() {
             Terrain Tiles
           </a>{" "}
           (USGS, NOAA, Copernicus …)
+        </>
+      )}
+      {streetMap && (
+        <>
+          {" · Street map: "}
+          <a css={link} href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>{" "}
+          <a css={link} href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a> Data from{" "}
+          <a css={link} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
         </>
       )}
     </>

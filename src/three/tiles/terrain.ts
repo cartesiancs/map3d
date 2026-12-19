@@ -13,11 +13,13 @@
 import { H_UNIT_M, Origin, fromScene, latToTileYf, lngToTileXf, tileXfToLng, tileYfToLat, toScene } from "./geo";
 import { fetchBytes } from "@/api/retry";
 import { decodePng } from "./png";
+import { mortonCells } from "./basemapLod";
 
 export const TERRAIN_Z = 13;
 /** grid segments per terrain tile side (z13 ≈ 3.7 km at New York → ≈ 58 m spacing) */
 export const GRID = 64;
-const FLAT_GRID = 4;
+/** without relief: just enough cells for the street map's smallest nodes (basemapLod.ts) */
+export const FLAT_GRID = 32;
 /** vertical curtain under tile edges, hides cracks between neighbouring tiles (scene units) */
 const SKIRT = 40;
 const PX = 256;
@@ -198,15 +200,14 @@ export function buildGroundMesh(grid: TerrainGrid | null, x: number, y: number, 
     }
   }
 
+  // cells in Morton order, so every node of the street map is one range of the index (basemapLod.ts)
   const index: number[] = [];
-  for (let j = 0; j < G; j++) {
-    for (let i = 0; i < G; i++) {
-      const a = j * W + i;
-      const b = a + 1;
-      const c = a + W;
-      const d = c + 1;
-      index.push(a, c, b, b, c, d); // counter-clockwise seen from above; diagonal b–c (see sampleGrid)
-    }
+  for (const [i, j] of mortonCells(G)) {
+    const a = j * W + i;
+    const b = a + 1;
+    const c = a + W;
+    const d = c + 1;
+    index.push(a, c, b, b, c, d); // counter-clockwise seen from above; diagonal b–c (see sampleGrid)
   }
 
   if (!flat) {

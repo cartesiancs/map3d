@@ -6,6 +6,7 @@ import { LevelConfig } from "./levels";
 import { GroundTileData, TERRAIN_Z, TerrainGrid, sampleGrid, terrainTileOf } from "./terrain";
 import type { BasesResult, RoadHeightsResult } from "./tileLoader";
 import { SDF_SIZE, SDF_SPREAD, WaterResult } from "./water";
+import { BasemapLayer, streetsId } from "./BasemapLayer";
 
 export const BUILDING_COLOR = "#a9acb1";
 export const HOVER_COLOR = "#7aa7f7";
@@ -18,14 +19,19 @@ export const LAND_COLOR = "#eceef1";
 export const SEA_COLOR = "#9cc2e8";
 /** the scene in each theme (exports always use the light colors above) */
 export const SCENE_COLORS = {
+  // streets: the street map (street: small streets and the outline of large roads, road: large roads). On screen,
+  // the lights and the tone mapping push everything above ≈ #d0d0d0 to nearly white: its land is darker than the
+  // plain land, so that white roads stand out
   // edit*: Edit mode (edges and vertices, the selected ones); review*: a changeset drawn for review
   light: {
     background: "#f6f7f8", building: BUILDING_COLOR, hover: HOVER_COLOR, selected: SELECTED_COLOR, ground: GROUND_COLOR, land: LAND_COLOR, sea: SEA_COLOR, light: 1,
+    streets: { land: "#c5c9cf", sea: "#8ab7e5", green: "#abc7a1", street: "#a0a6b0", road: "#ffffff" },
     editEdge: "#1f2937", editSelected: "#f97316", review: "#ef4444", reviewGhostEdge: "#64748b",
   },
   // with the lights at `light` × their day intensity (Space.tsx)
   dark: {
     background: "#1a1b1e", building: "#8a8f98", hover: "#6a9cf5", selected: "#3d83f7", ground: "#3a3c42", land: "#3a3c42", sea: "#253447", light: 0.45,
+    streets: { land: "#3a3c42", sea: "#253447", green: "#36443a", street: "#4c5059", road: "#676c77" },
     editEdge: "#e5e7eb", editSelected: "#fb923c", review: "#f87171", reviewGhostEdge: "#94a3b8",
   },
 };
@@ -147,7 +153,8 @@ function withCoastline(material: THREE.Material, uniforms: { uLand: { value: THR
  * Streams z14 tiles around the camera target, Google Earth style:
  * tiles inside a radius that grows with camera distance (capped per performance level) and inside the view
  * frustum are loaded nearest-first; the rest stay cached (LRU) until the cache is full.
- * The ground (terrain relief and/or the land / sea map) streams the same way in z13 tiles.
+ * The ground (terrain relief and/or the land / sea map) streams the same way in z13 tiles; the optional street
+ * map is drawn on those (BasemapLayer.ts).
  */
 export class TileManager {
   readonly group = new THREE.Group();
@@ -162,6 +169,8 @@ export class TileManager {
   terrain = false;
   /** land / sea ground map (else plain relief) */
   mapOn = false;
+  /** height of the drawing buffer in pixels (sets how sharp the street map has to be) */
+  viewHeight = 1000;
   anisotropy = 1;
   /** called when something async changed and a new frame is needed */
   onChange: () => void = () => {};
@@ -186,6 +195,16 @@ export class TileManager {
   private lastTarget = new THREE.Vector3();
   private lastTime = 0;
   private velocity = new THREE.Vector3(); // target movement, units / s (smoothed)
+  /** the street map, drawn on the ground tiles */
+  readonly streets = new BasemapLayer({
+    groundHeightAt: (x, z) => this.groundHeightAt(x, z),
+    material: (map) => this.litGround({ map }),
+    anisotropy: () => this.mapAnisotropy(),
+    noteFailure: (id) => this.noteFailure(id),
+    clearFailure: (id) => void this.failures.delete(id),
+    retryDue: (id, failedAt, now) => this.retryDue(id, failedAt, now),
+    onChange: () => this.onChange(),
+  });
   private uniforms = { uGround: { value: 0 }, uLift: { value: 0 } };
   private buildingMaterial!: THREE.Material;
   private hoverMaterial!: THREE.Material;
@@ -224,6 +243,7 @@ export class TileManager {
     this.origin = origin;
     this.config = config;
     this.makeMaterials();
+    this.streets.setColors(this.colors.streets);
   }
 
   private makeMaterials() {
@@ -257,21 +277,25 @@ export class TileManager {
     set(this.seaGround, c.sea);
     this.mapUniforms.uLand.value.set(c.land);
     this.mapUniforms.uSea.value.set(c.sea);
+    this.streets.setColors(c.streets);
     this.onChange();
   }
 
   /** lit ground (the relief shows through the shading) */
   private groundMat(color: string, sdf?: THREE.Texture) {
-    const params = { color: sdf ? "#ffffff" : color, side: THREE.DoubleSide, ...(sdf ? { map: sdf } : {}) };
-    const m = this.config.pbr ? new THREE.MeshStandardMaterial(params) : new THREE.MeshLambertMaterial(params);
-    if (sdf) withCoastline(m, this.mapUniforms);
-    return m;
+    return sdf ? withCoastline(this.litGround({ map: sdf }), this.mapUniforms) : this.litGround({ color });
+  }
+
+  private litGround(look: { color: string } | { map: THREE.Texture }): THREE.Material {
+    const params = { color: "#ffffff", side: THREE.DoubleSide, ...look };
+    return this.config.pbr ? new THREE.MeshStandardMaterial(params) : new THREE.MeshLambertMaterial(params);
   }
 
   setConfig(config: LevelConfig) {
     const pbrChanged = config.pbr !== this.config.pbr;
     this.config = config;
     for (const map of this.maps.values()) if (map.texture) this.applyAnisotropy(map.texture);
+    this.streets.refreshMaterials(pbrChanged);
     if (!pbrChanged) return;
     for (const m of [this.buildingMaterial, this.hoverMaterial, this.selectMaterial, this.plainGround, this.landGround, this.seaGround]) m.dispose();
     this.makeMaterials();
@@ -283,16 +307,17 @@ export class TileManager {
     for (const t of this.tiles.building.values()) if (t.object) t.object.material = this.buildingMaterial;
     if (this.hover) this.hover.mesh.material = this.hoverMaterial;
     if (this.selected) this.selected.mesh.material = this.selectMaterial;
-    for (const g of this.ground.values()) if (g.mesh) g.mesh.material = this.groundMaterial(g);
+    for (const g of this.ground.values()) this.paintGround(g);
   }
 
-  setGround(terrain: boolean, map: boolean) {
+  setGround(terrain: boolean, map: boolean, streets: boolean) {
     const terrainChanged = terrain !== this.terrain;
     this.terrain = terrain;
     this.mapOn = map;
     this.uniforms.uGround.value = terrain ? 1 : 0;
-    this.uniforms.uLift.value = terrain || map ? ROAD_LIFT : 0;
-    for (const g of this.ground.values()) if (g.mesh) g.mesh.material = this.groundMaterial(g);
+    this.streets.setOn(streets);
+    this.uniforms.uLift.value = this.groundOn ? ROAD_LIFT : 0;
+    for (const g of this.ground.values()) this.paintGround(g);
     if (terrainChanged) {
       // overlays carry their own copy of the vertices: rebuild them with / without the ground offset
       const sel = this.selected && { key: this.selected.key, index: this.selected.index };
@@ -354,6 +379,7 @@ export class TileManager {
     this.requestGround(now); // few z13 tiles, large visual impact: first
     this.requestTiles(now);
     this.requestTerrainForTiles(now);
+    this.updateStreets(camera, now);
 
     // hand at most N new meshes to the GPU per frame, so buffer uploads don't stack into one long frame
     for (let n = 0; n < cfg.uploadsPerFrame && this.uploadQueue.length; n++) {
@@ -365,17 +391,17 @@ export class TileManager {
     const onGround = (t: Tile) => !this.terrain || t.terrainState === "ready";
     for (const t of this.tiles.building.values()) if (t.object) t.object.visible = this.wanted.has(t.key) && onGround(t);
     for (const t of this.tiles.road.values()) if (t.object) t.object.visible = this.showRoads && this.wanted.has(t.key) && onGround(t);
-    const groundOn = this.terrain || this.mapOn;
     for (const g of this.ground.values()) {
-      if (g.mesh) g.mesh.visible = groundOn && g.flat === !this.terrain && this.groundWanted.has(`${g.x}/${g.y}`);
+      if (g.mesh) g.mesh.visible = this.groundOn && g.flat === !this.terrain && this.groundWanted.has(`${g.x}/${g.y}`);
     }
 
     this.evict();
+    if (this.streets.on) for (const g of this.ground.values()) if (g.mesh?.visible) this.paintGround(g);
     this.publish(target, now);
     this.measureProgress();
     this.scheduleRetries(now);
     // keep frames coming while buildings wait for the overlay index, so they start when the wait ends
-    return this.uploadQueue.length > 0 || (!this.overlayTiles && now < this.overlayWaitUntil);
+    return this.uploadQueue.length > 0 || this.streets.needsFrame || (!this.overlayTiles && now < this.overlayWaitUntil);
   }
 
   private selectTiles(target: THREE.Vector3, R: number, now: number) {
@@ -452,7 +478,7 @@ export class TileManager {
   /** z13 ground tiles in the same radius / view as the buildings (the target's own tile always). */
   private selectGround(target: THREE.Vector3, R: number, now: number) {
     this.groundWanted.clear();
-    if (!this.terrain && !this.mapOn) return;
+    if (!this.groundOn) return;
     const o = this.origin;
     const c = fromScene(o, target.x, target.z);
     const z = TERRAIN_Z;
@@ -662,7 +688,7 @@ export class TileManager {
   }
 
   private requestGround(now: number) {
-    if (!this.terrain && !this.mapOn) return;
+    if (!this.groundOn) return;
     for (const key of this.groundWanted) {
       const [x, y] = key.split("/").map(Number);
       const gKey = `${this.terrain ? "t" : "f"}:${key}`;
@@ -697,7 +723,8 @@ export class TileManager {
         geom.computeBoundingSphere();
         g.box = geom.boundingBox!.clone();
         if (d.heights) g.grid = { x, y, heights: d.heights };
-        g.mesh = new THREE.Mesh(geom, this.groundMaterial(g));
+        g.mesh = new THREE.Mesh(geom);
+        this.paintGround(g);
         g.mesh.matrixAutoUpdate = false;
         g.mesh.visible = false;
         g.mesh.renderOrder = -1;
@@ -743,7 +770,7 @@ export class TileManager {
         }
         map.state = "ready";
         this.failures.delete(`map:${key}`);
-        for (const g of this.ground.values()) if (g.mesh && `${g.x}/${g.y}` === key) g.mesh.material = this.groundMaterial(g);
+        for (const g of this.ground.values()) if (`${g.x}/${g.y}` === key) this.paintGround(g);
       })
       .catch((err) => {
         if (this.maps.get(key) !== map) return;
@@ -758,17 +785,46 @@ export class TileManager {
       });
   }
 
+  private mapAnisotropy() {
+    return this.config.pbr ? this.anisotropy : 1;
+  }
+
   private applyAnisotropy(texture: THREE.Texture) {
-    const a = this.config.pbr ? this.anisotropy : 1;
+    const a = this.mapAnisotropy();
     if (texture.anisotropy !== a) {
       texture.anisotropy = a;
       texture.needsUpdate = true;
     }
   }
 
+  /** any ground at all: relief, land / sea map or street map */
+  private get groundOn() {
+    return this.terrain || this.mapOn || this.streets.on;
+  }
+
+  /** the street map for this view: which parts, how sharp, and their loads */
+  private updateStreets(camera: THREE.PerspectiveCamera, now: number) {
+    if (!this.streets.on) return;
+    const tiles = [...this.groundWanted].map((key) => {
+      const [x, y] = key.split("/").map(Number);
+      return { x, y };
+    });
+    const pixel = (2 * Math.tan((camera.fov * Math.PI) / 360)) / this.viewHeight;
+    this.streets.select(tiles, (key) => this.ground.get(`${this.terrain ? "t" : "f"}:${key}`), this.origin, camera.position, this.frustum, pixel, this.config.basemapNodes, now);
+    this.streets.request(now);
+    this.streets.evict();
+  }
+
+  /** give a ground tile its material: the street map where it is loaded, else the land / sea map or plain relief */
+  private paintGround(g: GroundTile) {
+    if (!g.mesh) return;
+    if (this.streets.on) this.streets.paint(g, this.groundMaterial(g));
+    else this.streets.unpaint(g, this.groundMaterial(g));
+  }
+
   /** land / sea map when on (land colour until its tile is known), otherwise the plain relief */
   private groundMaterial(g: GroundTile): THREE.Material {
-    if (!this.mapOn) return this.plainGround;
+    if (!this.mapOn) return this.terrain ? this.plainGround : this.landGround;
     const map = this.maps.get(`${g.x}/${g.y}`);
     if (map?.kind === "sea") return this.seaGround;
     if (map?.kind === "mixed" && map.material) return map.material;
@@ -820,7 +876,7 @@ export class TileManager {
         .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
       for (const [key, map] of old.slice(0, this.maps.size - maxGround)) {
         this.maps.delete(key);
-        for (const g of this.ground.values()) if (g.mesh && `${g.x}/${g.y}` === key) g.mesh.material = this.groundMaterial(g);
+        for (const g of this.ground.values()) if (`${g.x}/${g.y}` === key) this.paintGround(g);
         map.material?.dispose();
         map.texture?.dispose();
       }
@@ -828,7 +884,8 @@ export class TileManager {
   }
 
   private publish(target: THREE.Vector3, now: number) {
-    if (now - this.lastPublish < 300) return;
+    const since = now - this.lastPublish;
+    if (since < 300) return this.wakeIn(305 - since); // this may be the last frame: the counts must not stay behind
     this.lastPublish = now;
     let tiles = 0;
     let buildings = 0;
@@ -842,7 +899,7 @@ export class TileManager {
     }
     let ground = 0;
     for (const g of this.ground.values()) if (g.mesh?.visible) ground++;
-    const stats = { tiles, buildings, loading: this.inFlight + this.groundInFlight, failed, ground };
+    const stats = { tiles, buildings, loading: this.inFlight + this.groundInFlight + this.streets.busy, failed, ground };
     const s = JSON.stringify(stats);
     if (s !== this.lastStats) {
       this.lastStats = s;
@@ -883,6 +940,11 @@ export class TileManager {
         total++;
         if (this.maps.get(key)?.state === "ready") done++;
       }
+    }
+    if (this.streets.on) {
+      const s = this.streets.progress();
+      done += s.done;
+      total += s.total;
     }
     const s = `${done}/${total}`;
     if (s === this.lastProgress) return;
@@ -1164,12 +1226,14 @@ export class TileManager {
       if (g?.state === "error") due(`ground:${gKey}`, g.failedAt);
       const m = this.maps.get(key);
       if (m?.state === "error") due(`map:${key}`, m.failedAt);
+      if (this.streets.on) due(streetsId(key), this.streets.failed.get(key));
     }
     if (next < Infinity) this.wakeIn(Math.max(50, next + 50));
   }
 
   retryFailed() {
     this.failures.clear();
+    this.streets.failed.clear();
     for (const map of Object.values(this.tiles)) for (const t of map.values()) if (t.terrainState === "error") t.terrainState = undefined;
     for (const map of Object.values(this.tiles)) for (const t of map.values()) if (t.state === "error") map.delete(t.key);
     for (const g of this.ground.values()) if (g.state === "error") this.ground.delete(g.key);
