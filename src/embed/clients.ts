@@ -11,6 +11,8 @@ export const CLIENTS: EmbedClient[] = [
   { name: "Landlink (web)", origin: "https://landlink.sh" },
   { name: "Landlink (iOS)", origin: "capacitor://localhost", key: "2cc9638893b5dd0740378e2a74adfe269aef017b68a971c39a5b2824aa6e8a32" },
   { name: "Landlink (Android)", origin: "https://localhost", key: "2cc9638893b5dd0740378e2a74adfe269aef017b68a971c39a5b2824aa6e8a32" },
+  // its local dev server (vite's default port), against this deployed map; any machine can be localhost, so the key
+  { name: "Landlink (local dev)", origin: "http://localhost:5173", key: "2cc9638893b5dd0740378e2a74adfe269aef017b68a971c39a5b2824aa6e8a32" },
   // { name: "example.com", origin: "https://example.com" },
   // { name: "My app (iOS)", origin: "capacitor://localhost", key: "<sha256 hex>" },
   // { name: "My app (Android)", origin: "https://localhost", key: "<sha256 hex>" },
