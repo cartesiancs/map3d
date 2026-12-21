@@ -22,19 +22,50 @@ const map = createMap3D(document.getElementById("map")!, {
   distance: 1500, // camera distance in meters (default 1000)
   key: "…", // only if map3d gave you one (Capacitor apps)
   theme: "system", // "light" | "dark" | "system"
-  roads: false, // draw roads
+  roads: false, // draw roads (see Cost below)
+  terrain: true, // terrain relief (default on)
+  groundMap: true, // land / sea colors on the ground (default on)
+  streetMap: true, // streets, parks and water on the ground (default on)
+  insets: { bottom: 84 }, // px of the map covered by your own UI: the credits stay clear of it
 });
 
 map.on("ready", () => {});
 map.on("unauthorized", () => console.warn("this page is not registered with map3d"));
+map.on("error", ({ reason }) => {}); // "webgl": this browser cannot show the map, show something else
+map.on("input", () => {}); // the user started moving the map (stop following a position)
 map.on("select", ({ building }) => console.log(building?.id, building?.tags.name)); // null: deselected
 map.on("move", ({ lat, lng }) => {}); // the point the camera looks at
 
-map.flyTo(35.1796, 129.0756, 2000); // at most once per second
+map.flyTo(35.1796, 129.0756, 2000); // at most once per second (a newer one waits, an older waiting one is dropped)
 map.setTheme("dark");
 map.setRoads(true);
+map.setGround({ streetMap: false }); // only the layers given change
+map.setInsets({ bottom: 0 });
 map.destroy(); // removes the iframe
 ```
+
+### Overlays
+
+Markers, paths (tracks) and areas (ranges) drawn over the map. Each call replaces everything drawn before, and
+only the latest set is sent, so calling it on every position update is fine.
+
+```ts
+map.setOverlays({
+  markers: [{ id: "me", lat: 37.5665, lng: 126.978, color: "#3b82f6", ring: true, label: "Phone" }],
+  paths: [{ id: "track", points: [[37.5665, 126.978], [37.567, 126.98]], color: "#3b82f6", width: 3 }],
+  areas: [{ id: "range", lat: 37.5665, lng: 126.978, radiusM: 2000, color: "#3b82f6", label: "~2 km" }],
+});
+```
+
+Markers are dots (`shape: "diamond"` for a diamond) whose `label` shows on tap or hover. Paths and areas follow
+the terrain and stay visible over buildings and hills. Limits: 500 markers, 20 paths of 2,000 points, 20 areas;
+the rest is dropped (`OVERLAY_LIMITS`). Colors are `#rrggbb`.
+
+### Cost
+
+Buildings and water are files that the CDN and the browser cache; terrain and the street map come from free public
+sources. Roads are not cached: every road tile is a billed read from storage, so leave `roads` off unless the page
+needs them.
 
 The map fills its container, so give the container a size. You can call commands right away: they wait until the
 map is ready.

@@ -1,6 +1,6 @@
 {
   "name": "@cartesiancs/map3d",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Embed the map3d 3D city map in web pages, web apps and Capacitor apps",
   "license": "MIT",
   "type": "module",

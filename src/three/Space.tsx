@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, MapControls, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
@@ -485,7 +485,8 @@ function DevHook() {
   return null;
 }
 
-export function Space() {
+/** `children` are drawn inside the Canvas, with the tiles (the embedded map's host overlays, src/embed) */
+export function Space({ children }: { children?: ReactNode } = {}) {
   const level = useViewStore((s) => s.level);
   const editing = useEditStore((s) => s.active);
   const dark = useThemeStore((s) => s.dark);
@@ -528,6 +529,7 @@ export function Space() {
       />
       <TileLayer />
       <OverlayLayers />
+      {children}
       <Picker />
       <EditInput />
       <CameraRig />

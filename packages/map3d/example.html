@@ -28,7 +28,20 @@
         key: q.get("key") ?? undefined,
         src: q.get("src") ?? "http://localhost:5173/embed.html",
       });
-      for (const type of ["ready", "unauthorized", "select", "move"]) map.on(type, (e) => (console.log(type, e), log(type, e)));
+      for (const type of ["ready", "unauthorized", "error", "input", "select", "move"]) map.on(type, (e) => (console.log(type, e), log(type, e)));
+      // overlays as a host draws them (try map.setOverlays({}) to clear)
+      map.setOverlays({
+        markers: [
+          { id: "phone", lat: 37.5665, lng: 126.978, color: "#3b82f6", ring: true, label: "Phone" },
+          { id: "device", lat: 37.5685, lng: 126.982, color: "#f59e0b", shape: "diamond", label: "Device" },
+          { id: "peer", lat: 37.562, lng: 126.972, color: "#10b981", size: 12, label: "!a1b2c3d4" },
+        ],
+        paths: [{ id: "track", points: [[37.5605, 126.97], [37.563, 126.974], [37.5665, 126.978]], color: "#3b82f6", width: 3 }],
+        areas: [
+          { id: "lora", lat: 37.5685, lng: 126.982, radiusM: 2000, color: "#3b82f6", label: "~2 km" },
+          { id: "wifi", lat: 37.5685, lng: 126.982, radiusM: 200, color: "#10b981", label: "Wi-Fi ~200 m" },
+        ],
+      });
       window.map = map; // try map.flyTo(35.1796, 129.0756) in the console
     </script>
   </body>

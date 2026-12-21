@@ -20,6 +20,17 @@ function parentOrigin(): Promise<string | null> {
   });
 }
 
+/** the map needs WebGL2; without it the host is told, so it can show something else */
+function hasWebGL2() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return gl !== null;
+  } catch {
+    return false;
+  }
+}
+
 async function sha256(s: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -32,6 +43,12 @@ async function sha256(s: string) {
   if (!origin || !CLIENTS.some((c) => c.origin === origin && (!c.key || c.key === hash))) {
     document.body.textContent = "This page is not allowed to embed map3d.";
     if (origin) window.parent.postMessage({ map3d: 1, type: "unauthorized" }, origin);
+    return;
+  }
+  if (!hasWebGL2()) {
+    // nothing of the map is downloaded: the host shows its own fallback
+    document.body.textContent = "This browser cannot show the 3D map (WebGL2 is unavailable).";
+    window.parent.postMessage({ map3d: 1, type: "error", reason: "webgl" }, origin);
     return;
   }
   embedStart.view = viewFromParams(params);

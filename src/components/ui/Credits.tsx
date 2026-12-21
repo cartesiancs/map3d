@@ -1,5 +1,6 @@
 import { css } from "@emotion/react";
 import { useViewStore } from "@/state/viewStore";
+import { useEmbedStore } from "@/state/embedStore";
 import { LoadProgress } from "./LoadProgress";
 import { UI } from "./styles";
 
@@ -40,13 +41,15 @@ function Attribution() {
  * Also in embedded maps (src/embed), where the license credits must stay visible.
  */
 export function Credits() {
+  // an embedding page can cover the map's edges with its own UI (src/embed): the credits stay clear of it
+  const insets = useEmbedStore((s) => s.insets);
   return (
     <div
       css={css({
         position: "fixed",
-        right: 10,
-        bottom: 6,
-        left: 10,
+        right: 10 + insets.right,
+        bottom: 6 + insets.bottom,
+        left: 10 + insets.left,
         zIndex: 10,
         display: "flex",
         alignItems: "flex-end",
