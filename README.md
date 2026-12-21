@@ -27,7 +27,7 @@ The map files are based on OpenStreetMap data.
 - [x] Height Customization
 - [x] Edit mode: reshape buildings in 3D (Blender-style tools), move, remove or add them, reviewed before they go live
 - [ ] Material
-- [ ] Heightmap
+- [x] Heightmap
 
 ## Demo
 

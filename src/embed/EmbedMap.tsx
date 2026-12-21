@@ -95,7 +95,7 @@ export function mount(origin: string, params: URLSearchParams) {
       <Space>
         <HostLayer overlay={overlay} />
       </Space>
-      <Credits />
+      <Credits foldable />
     </div>,
   );
   document.body.append(overlay.dom);

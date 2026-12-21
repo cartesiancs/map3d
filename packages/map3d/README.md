@@ -83,7 +83,9 @@ function Map3DView() {
 }
 ```
 
-The license credits (© OpenStreetMap contributors, ODbL) are part of the map and cannot be hidden.
+The license credits (© OpenStreetMap contributors, ODbL) are part of the map and cannot be hidden. They show in full
+when the map opens, then fold into a `License @ map3d` button after the first touch, scroll or key press, or after
+5 seconds. Tapping the button shows the full license again.
 
 ## Capacitor / Ionic (iOS, Android)
 
